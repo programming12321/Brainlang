@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 
-# ATOI: convierte entrada decimal (8 bits)
+# ATOI: converts decimal input (8-bit)
 ATOI = (
     "[-]>[-]+[[-]>[-],[+[-----------"
     "[>[-]++++++[<------>-]<--<<"
@@ -13,7 +13,7 @@ ATOI = (
 )
 
 
-# ITOA: imprime un numero decimal (8 bits)
+# ITOA: prints a decimal number (8-bit)
 ITOA = (
     ">>++++++++++<<[->+>-[>+>>]>[+[-<+>]>+>>]<<<<<<]"
     ">>[-]>>>++++++++++<[->-[>+>>]>[+[-<+>]>+>>]<<<<<]"
@@ -23,8 +23,8 @@ ITOA = (
 )
 
 
-# Copia un byte a celdas temporales y lo imprime una vez.
-# Conserva el byte original.
+# Copies a byte into temporary cells and prints it once.
+# Preserves the original byte.
 COPY_AND_PRINT = "[->+>+<<]>>[-<<+>>]<<>[.[-]]<"
 
 
@@ -59,8 +59,8 @@ def compile_brainlang(source):
     pointer = 0
     variables = {}
 
-    # Cada variable dinamica reserva 300 celdas.
-    # 100 bytes, con dos celdas temporales por byte.
+    # Each dynamic variable reserves 300 cells.
+    # 100 bytes with two temporary cells per byte.
     next_buffer = 1000
     BUFFER_SIZE = 100
 
@@ -82,7 +82,7 @@ def compile_brainlang(source):
 
         previous = 0
 
-        for byte in value.encode("utf-8"):
+        for byte in str(value).encode("utf-8"):
             difference = (byte - previous) % 256
 
             if difference <= 128:
@@ -103,8 +103,8 @@ def compile_brainlang(source):
 
         if next_buffer + 299 >= 30000:
             raise SyntaxError(
-                f"Error en linea {line_number}: "
-                "memoria insuficiente para otra variable"
+                f"Error on line {line_number}: "
+                "not enough memory for another variable"
             )
 
         base = next_buffer
@@ -115,27 +115,47 @@ def compile_brainlang(source):
     def get_value(expression, line_number):
         expression = expression.strip()
 
+        # String length
+        match = re.fullmatch(r"lenstr\((.*)\)", expression)
+
+        if match:
+            try:
+                value = ast.literal_eval(match.group(1))
+            except (ValueError, SyntaxError):
+                raise SyntaxError(
+                    f"Error on line {line_number}: "
+                    "invalid string in lenstr()"
+                )
+
+            if not isinstance(value, str):
+                raise SyntaxError(
+                    f"Error on line {line_number}: "
+                    "lenstr() requires a string"
+                )
+
+            return len(value)
+
+        # Variable reference
         if expression.startswith("$"):
             name = expression[1:]
 
             if not re.fullmatch(r"[a-zA-Z_]\w*", name):
                 raise SyntaxError(
-                    f"Error en linea {line_number}: variable invalida"
+                    f"Error on line {line_number}: invalid variable"
                 )
 
             if name not in variables:
                 raise SyntaxError(
-                    f"Error en linea {line_number}: "
-                    f"variable no definida: {name}"
+                    f"Error on line {line_number}: "
+                    f"undefined variable: {name}"
                 )
 
             value = variables[name]
 
             if isinstance(value, dict):
                 raise SyntaxError(
-                    f"Error en linea {line_number}: "
-                    "no se puede usar una variable de input() "
-                    "como valor estatico"
+                    f"Error on line {line_number}: "
+                    "input() variables cannot be used as static values"
                 )
 
             return value
@@ -144,13 +164,19 @@ def compile_brainlang(source):
             value = ast.literal_eval(expression)
         except (ValueError, SyntaxError):
             raise SyntaxError(
-                f"Error en linea {line_number}: valor invalido"
+                f"Error on line {line_number}: invalid value"
             )
 
-        if not isinstance(value, str):
+        if not isinstance(value, (str, int)):
             raise SyntaxError(
-                f"Error en linea {line_number}: "
-                "se necesita texto entre comillas"
+                f"Error on line {line_number}: "
+                "expected a string or integer"
+            )
+
+        if isinstance(value, bool):
+            raise SyntaxError(
+                f"Error on line {line_number}: "
+                "boolean values are not supported"
             )
 
         return value
@@ -169,13 +195,13 @@ def compile_brainlang(source):
 
             if not re.fullmatch(r"[a-zA-Z_]\w*", name):
                 raise SyntaxError(
-                    f"Error en linea {line_number}: variable invalida"
+                    f"Error on line {line_number}: invalid variable"
                 )
 
             if name not in variables:
                 raise SyntaxError(
-                    f"Error en linea {line_number}: "
-                    f"variable no definida: {name}"
+                    f"Error on line {line_number}: "
+                    f"undefined variable: {name}"
                 )
 
             value = variables[name]
@@ -194,13 +220,13 @@ def compile_brainlang(source):
         if not line or line.startswith("#"):
             continue
 
-        # Declarar variable
+        # Variable declaration
         if line.startswith("var "):
             declaration = line[4:]
 
             if "=" not in declaration:
                 raise SyntaxError(
-                    f"Error en linea {line_number}: falta '='"
+                    f"Error on line {line_number}: missing '='"
                 )
 
             name, expression = declaration.split("=", 1)
@@ -209,19 +235,20 @@ def compile_brainlang(source):
 
             if not re.fullmatch(r"[a-zA-Z_]\w*", name):
                 raise SyntaxError(
-                    f"Error en linea {line_number}: nombre invalido"
+                    f"Error on line {line_number}: invalid variable name"
                 )
 
-            # Entrada de texto: var nombre = input()
+            # Text input
             if expression == "input()":
                 base = allocate_buffer(name, line_number)
+
                 variables[name] = {
                     "type": "runtime",
                     "base": base
                 }
 
-                # Lee hasta 100 bytes.
-                # Cada byte ocupa una celda cada 3 posiciones.
+                # Read up to 100 bytes.
+                # Each byte occupies one cell every 3 positions.
                 for i in range(BUFFER_SIZE):
                     move_to(base + i * 3)
                     bf.append(",")
@@ -231,28 +258,28 @@ def compile_brainlang(source):
                     expression, line_number
                 )
 
-        # Entrada de caracter
+        # Character input
         elif line == "inputchar":
             move_to(0)
             bf.append(",")
 
-        # Entrada de numero
+        # Number input
         elif line == "inputnum":
             move_to(10)
             bf.append(ATOI)
 
-        # Salida de caracter
+        # Character output
         elif line == "output $inputch":
             move_to(0)
             bf.append(".")
 
-        # Salida de numero
+        # Number output
         elif line == "output $inputn":
             move_to(10)
             bf.append(ITOA)
             pointer = 9
 
-        # Concatenacion
+        # Concatenation
         elif line.startswith("output concat(") and line.endswith(")"):
             content = line[len("output concat("):-1]
             parts = split_concat(content)
@@ -260,14 +287,14 @@ def compile_brainlang(source):
             for part in parts:
                 emit_output_expression(part, line_number)
 
-        # Salida de variable o texto
+        # Variable or text output
         elif line.startswith("output "):
             emit_output_expression(line[7:], line_number)
 
         else:
             raise SyntaxError(
-                f"Error en linea {line_number}: "
-                f"instruccion desconocida: {line}"
+                f"Error on line {line_number}: "
+                f"unknown instruction: {line}"
             )
 
     return "".join(bf)
@@ -275,13 +302,13 @@ def compile_brainlang(source):
 
 def main():
     if len(sys.argv) != 2:
-        print("Uso: python brainlang.py archivo.bl")
+        print("Usage: python brainlang.py file.bl")
         return
 
     filename = Path(sys.argv[1])
 
     if not filename.is_file():
-        print(f"Archivo no encontrado: {filename}")
+        print(f"File not found: {filename}")
         return
 
     source = filename.read_text(encoding="utf-8")
@@ -295,9 +322,9 @@ def main():
     output_file = filename.with_suffix(".bf")
     output_file.write_text(result, encoding="utf-8")
 
-    print("BrainLang compilado correctamente!")
-    print(f"Archivo generado: {output_file}")
-    print(f"Instrucciones: {len(result)}")
+    print("BrainLang compiled successfully!")
+    print(f"Generated file: {output_file}")
+    print(f"Instructions: {len(result)}")
 
 
 if __name__ == "__main__":
