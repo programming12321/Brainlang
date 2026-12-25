@@ -28,11 +28,13 @@ ITOA = (
 COPY_AND_PRINT = "[->+>+<<]>>[-<<+>>]<<>[.[-]]<"
 
 
+
 def split_concat(text):
     parts = []
     current = []
     quoted = False
     escaped = False
+    depth = 0
 
     for char in text:
         if escaped:
@@ -44,7 +46,13 @@ def split_concat(text):
         elif char == '"':
             quoted = not quoted
             current.append(char)
-        elif char == ";" and not quoted:
+        elif not quoted and char == "(":
+            depth += 1
+            current.append(char)
+        elif not quoted and char == ")":
+            depth -= 1
+            current.append(char)
+        elif char == ";" and not quoted and depth == 0:
             parts.append("".join(current).strip())
             current = []
         else:
@@ -52,6 +60,40 @@ def split_concat(text):
 
     parts.append("".join(current).strip())
     return parts
+
+
+def split_arguments(text):
+    parts = []
+    current = []
+    quoted = False
+    escaped = False
+    depth = 0
+
+    for char in text:
+        if escaped:
+            current.append(char)
+            escaped = False
+        elif char == "\\" and quoted:
+            current.append(char)
+            escaped = True
+        elif char == '"':
+            quoted = not quoted
+            current.append(char)
+        elif not quoted and char == "(":
+            depth += 1
+            current.append(char)
+        elif not quoted and char == ")":
+            depth -= 1
+            current.append(char)
+        elif not quoted and depth == 0 and char == ",":
+            parts.append("".join(current).strip())
+            current = []
+        else:
+            current.append(char)
+
+    parts.append("".join(current).strip())
+    return parts
+
 
 
 def compile_brainlang(source):
@@ -116,17 +158,53 @@ def compile_brainlang(source):
     def get_value(expression, line_number):
         expression = expression.strip()
 
+        # Substring extraction
+        match = re.fullmatch(r"substr\((.*)\)", expression)
+
+        if match:
+            arguments = split_concat(match.group(1))
+
+            if len(arguments) != 3:
+                raise SyntaxError(
+                    f"Error on line {line_number}: "
+                    "substr() requires exactly 3 arguments"
+                )
+
+            value = get_value(arguments[0], line_number)
+            start = get_value(arguments[1], line_number)
+            length = get_value(arguments[2], line_number)
+
+            if not isinstance(value, str):
+                raise SyntaxError(
+                    f"Error on line {line_number}: "
+                    "substr() requires a string"
+                )
+
+            if not isinstance(start, int) or isinstance(start, bool):
+                raise SyntaxError(
+                    f"Error on line {line_number}: "
+                    "substr() start must be an integer"
+                )
+
+            if not isinstance(length, int) or isinstance(length, bool):
+                raise SyntaxError(
+                    f"Error on line {line_number}: "
+                    "substr() length must be an integer"
+                )
+
+            if start < 0 or length < 0:
+                raise SyntaxError(
+                    f"Error on line {line_number}: "
+                    "substr() arguments cannot be negative"
+                )
+
+            return value[start:start + length]
+
         # Static string length
         match = re.fullmatch(r"lenstr\((.*)\)", expression)
 
         if match:
-            try:
-                value = ast.literal_eval(match.group(1))
-            except (ValueError, SyntaxError):
-                raise SyntaxError(
-                    f"Error on line {line_number}: "
-                    "invalid string in lenstr()"
-                )
+            value = get_value(match.group(1), line_number)
 
             if not isinstance(value, str):
                 raise SyntaxError(
@@ -182,7 +260,6 @@ def compile_brainlang(source):
             move_to(position)
             bf.append(COPY_AND_PRINT)
 
-    
     def emit_runtime_length(base):
         # Reset the length counter.
         move_to(COUNT_CELL)
@@ -195,8 +272,7 @@ def compile_brainlang(source):
             move_to(position)
             bf.append("[->+>+<<]>>[-<<+>>]<<>")
 
-            # If the copied character is nonzero,
-            # clear it and increment the counter once.
+            # Count each nonzero character once.
             bf.append("[[-]")
 
             distance = COUNT_CELL - (position + 1)
@@ -219,7 +295,6 @@ def compile_brainlang(source):
         move_to(COUNT_CELL)
         bf.append(ITOA)
         pointer = COUNT_CELL - 1
-
 
     def emit_output_expression(expression, line_number):
         expression = expression.strip()
@@ -248,14 +323,14 @@ def compile_brainlang(source):
 
             return
 
+        # Substring and static length output
+        if expression.startswith(("substr(", "lenstr(")):
+            emit_text(get_value(expression, line_number))
+            return
+
         # Variable output
         if expression.startswith("$"):
             name = expression[1:]
-
-            if not re.fullmatch(r"[a-zA-Z_]\w*", name):
-                raise SyntaxError(
-                    f"Error on line {line_number}: invalid variable"
-                )
 
             if name not in variables:
                 raise SyntaxError(
@@ -297,7 +372,6 @@ def compile_brainlang(source):
                     f"Error on line {line_number}: invalid variable name"
                 )
 
-            # Text input
             if expression == "input()":
                 base = allocate_buffer(name, line_number)
 
@@ -356,7 +430,6 @@ def compile_brainlang(source):
             )
 
     return "".join(bf)
-
 
 def main():
     if len(sys.argv) != 2:
