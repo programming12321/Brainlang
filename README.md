@@ -13,11 +13,15 @@ Created by [programming12321](https://github.com/programming12321).
 - String concatenation with `concat()`.
 - String length calculation with `lenstr()`.
 - Substring extraction with `substr()`.
+- Convert strings to lowercase with `strlow()`.
+- Convert strings to uppercase with `strupp()`.
 - Character input with `inputchar`.
 - Number input with `inputnum`.
 - Number output with `output $inputn`.
+- Multiline instructions.
+- Nested string functions.
 - 8-bit Brainfuck compatibility.
-- Maximum of 100 bytes per dynamic text variable.
+- Dynamic text buffers of up to 100 bytes.
 - UTF-8 text support.
 - Automatic Brainfuck code generation.
 
@@ -27,6 +31,8 @@ Created by [programming12321](https://github.com/programming12321).
 - A Brainfuck interpreter
 
 ## Usage
+
+Compile a BrainLang file:
 
 ```bash
 python brainlang.py program.bl
@@ -58,7 +64,9 @@ output $name
 
 ### String concatenation
 
-Use `concat()` to combine multiple strings and variables. Separate arguments with semicolons.
+Use `concat()` to combine strings, variables, and string functions.
+
+Separate arguments with semicolons.
 
 ```brainlang
 var name = "BrainLang"
@@ -85,9 +93,16 @@ Output:
 9
 ```
 
-### Dynamic string length
+It also supports static variables:
 
-`lenstr()` also supports dynamic text variables.
+```brainlang
+var name = "BrainLang"
+output lenstr($name)
+```
+
+#### Dynamic string length
+
+`lenstr()` also supports dynamic text variables created with `input()`.
 
 ```brainlang
 var name = input()
@@ -105,6 +120,8 @@ Output:
 ```text
 Length: 5
 ```
+
+Dynamic string length counts nonzero bytes in the input buffer.
 
 ### Substrings
 
@@ -132,7 +149,7 @@ Output:
 World
 ```
 
-Substrings also support static variables:
+It also supports static variables:
 
 ```brainlang
 var name = "BrainLang"
@@ -145,19 +162,81 @@ Output:
 Brain
 ```
 
-### Substrings with concatenation
+### Lowercase conversion
 
-You can use `substr()` inside `concat()`.
+Use `strlow()` to convert a string to lowercase.
 
 ```brainlang
-var name = "BrainLang"
-output concat("Hello, "; substr($name; 0; 5); "!")
+output strlow("HELLO WORLD")
 ```
 
 Output:
 
 ```text
-Hello, Brain!
+hello world
+```
+
+It also supports static variables:
+
+```brainlang
+var name = "HELLO"
+output strlow($name)
+```
+
+Output:
+
+```text
+hello
+```
+
+### Uppercase conversion
+
+Use `strupp()` to convert a string to uppercase.
+
+```brainlang
+output strupp("hello world")
+```
+
+Output:
+
+```text
+HELLO WORLD
+```
+
+It also supports static variables:
+
+```brainlang
+var name = "BrainLang"
+output strupp($name)
+```
+
+Output:
+
+```text
+BRAINLANG
+```
+
+### Nested string functions
+
+String functions can be combined inside `concat()`.
+
+```brainlang
+var name = "BrainLang"
+
+output concat(
+    strupp(substr($name; 0; 5));
+    " - ";
+    strlow($name);
+    " (";
+    lenstr($name);
+    ")"
+)
+```
+
+Output:
+
+```text
+BRAIN - brainlang (9)
 ```
 
 ### Character input
@@ -178,34 +257,58 @@ inputnum
 output $inputn
 ```
 
-## Complete Example
+## Multiline Instructions
+
+BrainLang supports instructions split across multiple lines.
+
+For example:
 
 ```brainlang
-var name = input()
-output concat("Hello, "; substr($name; 0; 5); "!")
-```
-
-Input:
-
-```text
-BrainLang
+output concat(
+    "Hello, ";
+    "BrainLang";
+    "!"
+)
 ```
 
 Output:
 
 ```text
-Hello, Brain!
+Hello, BrainLang!
+```
+
+## Complete Example
+
+```brainlang
+var name = "BrainLang"
+
+output concat(
+    strupp(substr($name; 0; 5));
+    " - ";
+    strlow($name);
+    " (";
+    lenstr($name);
+    ")"
+)
+```
+
+Output:
+
+```text
+BRAIN - brainlang (9)
 ```
 
 ## Compilation
 
-BrainLang translates its instructions into Brainfuck code, which can be executed by a compatible Brainfuck interpreter.
+BrainLang translates its instructions into Brainfuck code.
 
-The generated Brainfuck code uses 8-bit cells and supports dynamic text input buffers of up to 100 bytes.
+The generated code is compatible with 8-bit Brainfuck interpreters using 30,000 memory cells.
+
+Dynamic text variables reserve 300 memory cells each and support up to 100 input bytes.
 
 ## Author
 
-**[programming12321](https://github.com/programming12321)**
+[programming12321](https://github.com/programming12321)
 
 ## License
 
